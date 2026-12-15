@@ -32,6 +32,15 @@ test('축마다 핵심 12문항 (+6 / −6), 패싯마다 핵심 3문항', () =>
   });
 });
 
+test('점수용 문항에 극단어(항상·절대·전혀·꼭·가장·모두 등)가 없다', () => {
+  const banned = /항상|언제나|절대|전혀|늘 |반드시|꼭 |가장|모두|단 한|한 번도|자꾸|금방|매우|(^|\s)아주\s|완전히|무조건|결코/;
+  const bad = Bank.ITEMS.filter((i) => banned.test(i.text)).map((i) => i.id + ': ' + i.text);
+  assert.deepStrictEqual(bad, []);
+});
+test('모든 문항이 한 문장이고 60자 이하 (쉬운 말 유지)', () => {
+  Bank.ITEMS.forEach((i) => assert.ok(i.text.length <= 60, i.id + ' 너무 김: ' + i.text.length));
+});
+
 console.log('문항 큐');
 test('핵심 큐 = 특성 48 + 타당성 6, 중복 없음', () => {
   const q = S.buildCoreQueue(123);
@@ -115,6 +124,11 @@ test('매우 빠른 응답 → speed 경고', () => {
   const q = S.buildCoreQueue(9); const a = {};
   q.forEach((i, k) => { a[i.id] = { value: i.kind === 'attn' ? i.expected : 1 + (k % 5), ms: 200 }; });
   assert.ok(S.validity(a, q.map((i) => i.id)).flags.some((f) => f.key === 'speed'));
+});
+test('1점·5점만 고르는 응답 → extreme 경고', () => {
+  const q = S.buildCoreQueue(9); const a = {};
+  q.forEach((i, k) => { a[i.id] = { value: i.kind === 'attn' ? i.expected : (k % 2 ? 5 : 1), ms: 3000 }; });
+  assert.ok(S.validity(a, q.map((i) => i.id)).flags.some((f) => f.key === 'extreme'));
 });
 test('사회적 바람직성 문항 전부 5 → desirability 경고', () => {
   const q = S.buildCoreQueue(9); const a = {};

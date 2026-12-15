@@ -64,6 +64,37 @@ Bank.DIMS.forEach((d) => {
   console.log('');
 });
 
+/* ---------- 집단 비교 (선택 입력한 성별·나이대) ----------
+ * 목적: 집단 평균 차이가 "실제 성향 차이"인지 "문항이 집단마다 다르게 작동(편향)"하는지 판단할 자료를 만든다.
+ * 이 숫자만으로 성별별 채점 기준을 바꾸면 안 된다. (docs/METHODOLOGY.md 7장 참고)
+ */
+function cohenD(a, b) {
+  const sp = Math.sqrt(((a.length - 1) * variance(a) + (b.length - 1) * variance(b)) / (a.length + b.length - 2));
+  return sp ? (mean(a) - mean(b)) / sp : 0;
+}
+function dimMean(m, d) {
+  const ids = Bank.ITEMS.filter((i) => i.dim === d.id && i.core).map((i) => i.id);
+  return ids.every((id) => m[id] !== undefined) ? ids.reduce((s, id) => s + m[id], 0) / ids.length : null;
+}
+const gLabel = { F: '여성', M: '남성', X: '기타' };
+const byGender = {};
+people.forEach((p, i) => { const g = p.demo && p.demo.gender; if (g) (byGender[g] = byGender[g] || []).push(i); });
+if (Object.keys(byGender).length) {
+  console.log('■ 성별 비교 (선택 입력자만) — 축 평균(+ 방향 = E,S,T,J)');
+  Object.keys(byGender).forEach((g) => console.log('  ' + (gLabel[g] || g) + ': ' + byGender[g].length + '명'));
+  if (byGender.F && byGender.M && byGender.F.length >= 5 && byGender.M.length >= 5) {
+    Bank.DIMS.forEach((d) => {
+      const f = byGender.F.map((i) => dimMean(signed[i], d)).filter((x) => x !== null);
+      const m = byGender.M.map((i) => dimMean(signed[i], d)).filter((x) => x !== null);
+      if (f.length < 5 || m.length < 5) return;
+      const dd = cohenD(f, m);
+      console.log('  ' + d.id + ': 여성 ' + mean(f).toFixed(2) + ' / 남성 ' + mean(m).toFixed(2) + '  Cohen d = ' + dd.toFixed(2) + (Math.abs(dd) >= 0.5 ? '  (중간 이상 차이)' : Math.abs(dd) >= 0.2 ? '  (작은 차이)' : '  (차이 거의 없음)'));
+    });
+    console.log('  ※ 표본이 작으면 d 가 크게 흔들립니다. 집단당 200명 이상일 때 해석하세요.');
+  } else console.log('  (여성·남성 각 5명 이상 필요)');
+  console.log('');
+}
+
 const dist = {};
 people.forEach((p) => { dist[p.result.code] = (dist[p.result.code] || 0) + 1; });
 console.log('■ 유형 분포');

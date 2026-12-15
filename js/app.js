@@ -4,9 +4,11 @@
   const DIMS = Bank.DIMS;
   const ITEMS_BY_ID = Bank.ITEMS_BY_ID;
   const KEY = 'pmbti.v1';
-  const LABELS = ['전혀 그렇지 않다', '그렇지 않다', '보통이다', '그렇다', '매우 그렇다'];
+  const LABELS = ['전혀 아니다', '아니다', '보통이다', '그렇다', '매우 그렇다'];
   const app = document.getElementById('app');
   let state = null;
+  // 선택 입력(통계 분석용). 점수 계산에는 쓰지 않는다.
+  let demo = { gender: '', age: '' };
   let shownAt = 0;
 
   /* ---------- 작은 DOM 헬퍼 ---------- */
@@ -41,7 +43,8 @@
     const q = Scoring.buildCoreQueue(seed).map((i) => i.id);
     return {
       v: 1, seed: seed, phase: 'core', queue: q, coreLen: q.length, index: 0,
-      answers: {}, extDims: null, startedAt: new Date().toISOString()
+      answers: {}, extDims: null, startedAt: new Date().toISOString(),
+      demo: { gender: demo.gender, age: demo.age }
     };
   }
 
@@ -87,12 +90,21 @@
       h('img', { class: 'bf-top', src: 'assets/banner-night.jpg', alt: '', decoding: 'async' }));
     mount(h('div', null, banner, h('div', { class: 'card' },
       h('ul', { class: 'points' },
-        h('li', null, h('b', null, '연속 척도 · '), '5단계 응답으로 성향의 "정도"까지 측정'),
-        h('li', null, h('b', null, '패싯 분석 · '), '축마다 4개 세부 영역으로 나눠 일관성 확인'),
-        h('li', null, h('b', null, '적응형 · '), '경계에 가까운 축에는 추가 문항을 붙여 정밀도 향상 (총 54~70문항)'),
-        h('li', null, h('b', null, '신뢰도 검증 · '), '주의 문항, 사회적 바람직성, 응답 패턴 점검')
+        h('li', null, h('b', null, '얼마나 그런지까지 · '), '5단계로 답하면 "어느 쪽인지"뿐 아니라 "얼마나"까지 알려 줘요'),
+        h('li', null, h('b', null, '세부 모습으로 나눠서 · '), '한 가지 성향을 4가지 모습으로 나눠 살펴봐요'),
+        h('li', null, h('b', null, '애매한 부분만 더 · '), '결과가 애매한 부분만 추가로 물어봐요 (총 54~70문항)'),
+        h('li', null, h('b', null, '믿을 만한 결과인지 확인 · '), '대충 답했는지, 좋게 보이려고 답했는지 점검해요')
       ),
-      h('p', { class: 'small muted' }, '"평소의 나"를 기준으로, 너무 오래 고민하지 말고 처음 떠오르는 느낌대로 답해 주세요. 정답은 없습니다. 약 8~12분 소요됩니다.'),
+      h('p', { class: 'small muted' }, '"평소의 나"를 떠올리며, 오래 고민하지 말고 처음 느낀 대로 답해 주세요. 정답은 없어요. 약 8~12분 걸려요.'),
+      h('div', { class: 'demo noprint' },
+        h('div', { class: 'small muted', style: 'margin-bottom:6px' }, '선택 입력 · 답하지 않아도 되고, 결과 계산에는 쓰이지 않아요. 검사를 더 정확하게 다듬는 통계에만 쓰여요.'),
+        h('div', { class: 'row' },
+          h('label', { class: 'small' }, '성별 ',
+            h('select', { onchange: (e) => { demo.gender = e.target.value; } },
+              [['', '선택 안 함'], ['F', '여성'], ['M', '남성'], ['X', '기타']].map((o) => h('option', { value: o[0], selected: demo.gender === o[0] }, o[1])))),
+          h('label', { class: 'small' }, '나이대 ',
+            h('select', { onchange: (e) => { demo.age = e.target.value; } },
+              [['', '선택 안 함'], ['u14', '14세 이하'], ['15-19', '15~19세'], ['20s', '20대'], ['30s', '30대'], ['40s', '40대'], ['50+', '50대 이상']].map((o) => h('option', { value: o[0], selected: demo.age === o[0] }, o[1])))))),
       h('div', { class: 'row' },
         h('button', { class: 'btn primary', onclick: () => { clear(); state = newState(); save(); render(); } }, '검사 시작하기'),
         resumable ? h('button', { class: 'btn', onclick: () => { state = saved; render(); } }, '이어서 하기 (' + saved.index + '문항 진행)') : null,
@@ -118,7 +130,7 @@
     mount(h('div', { class: 'card' },
       h('div', { class: 'pmeta' },
         h('span', null, '문항 ', state.index + 1, ' / ', total, state.extDims === null ? '+' : ''),
-        inExt ? h('span', { class: 'badge' }, '정밀 확인') : h('span', null, percent + '%')
+        inExt ? h('span', { class: 'badge' }, '추가 질문') : h('span', null, percent + '%')
       ),
       h('div', { class: 'progress', role: 'progressbar', 'aria-valuenow': percent, 'aria-valuemin': 0, 'aria-valuemax': 100 }, h('div', { style: 'width:' + percent + '%' })),
       h('div', { class: 'qtext' }, item.text),
@@ -134,10 +146,10 @@
   function renderInterlude() {
     const names = state.extDims.map((id) => DIMS.find((d) => d.id === id).title);
     mount(h('div', { class: 'card' },
-      h('span', { class: 'badge' }, '정밀 확인 단계'),
-      h('h2', { style: 'margin-top:10px' }, '조금만 더 확인할게요'),
-      h('p', null, '핵심 문항 응답만으로는 ', h('b', null, names.join(', ')), ' 축의 방향이 충분히 뚜렷하지 않았습니다. 해당 축에 대해서만 각 4문항, 총 ', state.extDims.length * 4, '문항을 추가로 묻습니다.'),
-      h('p', { class: 'small muted' }, '이 단계는 정확도를 높이기 위한 것이며, 응답이 비슷하게 나와도 괜찮습니다.'),
+      h('span', { class: 'badge' }, '추가 질문'),
+      h('h2', { style: 'margin-top:10px' }, '조금만 더 물어볼게요'),
+      h('p', null, '지금까지의 답만으로는 ', h('b', null, names.join(', ')), ' 부분이 어느 쪽인지 확실하지 않았어요. 이 부분만 4문항씩, 모두 ', state.extDims.length * 4, '문항을 더 물어볼게요.'),
+      h('p', { class: 'small muted' }, '더 정확한 결과를 위한 거예요. 앞에서와 비슷하게 답해도 괜찮아요.'),
       h('button', { class: 'btn primary', onclick: () => { state.phase = 'extended'; save(); render(); } }, '계속하기')
     ));
   }
@@ -165,16 +177,21 @@
       h('div', { class: 'dimhead' },
         h('span', { class: 'dt' }, d.title, ' · ', h('span', { class: 'muted' }, d.pos + '/' + d.neg)),
         h('span', { class: 'badge' }, d.letter + ' ' + pct(dominantPct) + ' · ' + CLARITY_LABEL[d.clarity])),
+      h('div', { class: 'small muted' }, d.desc),
       h('div', { class: 'pole-labels' },
-        h('span', null, d.pos + ' ' + d.posName + ' ' + pct(d.pctFirst)),
-        h('span', null, pct(100 - d.pctFirst) + ' ' + d.negName + ' ' + d.neg)),
+        h('div', { class: 'pole left' },
+          h('div', { class: 'pl-main' }, d.pos + ' ' + d.posName + ' ', h('b', null, pct(d.pctFirst))),
+          h('div', { class: 'pl-easy' }, d.posEasy)),
+        h('div', { class: 'pole right' },
+          h('div', { class: 'pl-main' }, h('b', null, pct(100 - d.pctFirst)), ' ' + d.negName + ' ' + d.neg),
+          h('div', { class: 'pl-easy' }, d.negEasy))),
       barFor(d),
       h('div', { class: 'dimmeta' },
-        h('span', null, '방향 확신도 ', pct(d.confidence * 100)),
+        h('span', null, '이 글자(' + d.letter + ')일 확률 ', h('b', null, pct(d.confidence * 100))),
         h('span', null, '문항 ', d.n, '개')),
       facets,
-      d.mixed ? h('div', { class: 'note' }, '세부 영역별 응답이 서로 크게 달라, 이 축은 상황에 따라 다르게 나타나는 성향일 수 있습니다.') : null,
-      d.clarity === 'borderline' ? h('div', { class: 'note' }, '이 축은 거의 중간입니다. 유형 글자는 참고만 하고, 반대 글자의 특성도 함께 읽어 보세요.') : null
+      d.mixed ? h('div', { class: 'note' }, '세부 모습마다 답이 많이 달랐어요. 상황에 따라 다르게 행동하는 편일 수 있어요.') : null,
+      d.clarity === 'borderline' ? h('div', { class: 'note' }, '이 부분은 거의 중간이에요. 글자는 참고만 하고, 반대 글자의 특징도 함께 읽어 보세요.') : null
     );
   }
 
@@ -186,44 +203,50 @@
 
     if (v.level !== 'ok') {
       nodes.push(h('div', { class: 'banner ' + v.level },
-        h('b', null, v.level === 'bad' ? '결과 신뢰도가 낮습니다. 다시 검사해 보시길 권장합니다.' : '결과 해석 시 참고하세요.'),
+        h('b', null, v.level === 'bad' ? '결과를 믿기 어려워요. 다시 한번 해 보는 것을 권해요.' : '결과를 볼 때 참고하세요.'),
         h('ul', null, v.flags.map((f) => h('li', null, f.msg)))));
     }
 
     nodes.push(h('div', { class: 'card hero' },
-      h('div', { class: 'muted small' }, '당신의 유형'),
+      h('div', { class: 'muted small' }, '나의 유형'),
       h('div', { class: 'code' }, res.code),
       h('div', { class: 'tname' }, t.name),
       h('p', null, t.summary),
       h('div', { class: 'tags' }, t.strengths.map((s) => h('span', { class: 'tag' }, s))),
-      h('p', { class: 'small muted' }, '성장 포인트: ' + t.growth)));
+      h('p', { class: 'small muted' }, '이렇게 해 보세요: ' + t.growth)));
 
     const top = res.top;
     const closeCall = top.length > 1 && top[0].p < 0.6;
     const probs = h('div', { class: 'probs' });
-    top.forEach((p) => probs.append(h('div', { class: 'prow' },
-      h('b', null, p.code),
-      h('div', { class: 'bar' }, h('div', { style: 'width:' + Math.max(1, p.p * 100) + '%' })),
-      h('span', { class: 'pv' }, pct(p.p * 100)))));
+    top.forEach((p) => {
+      const tt = TYPES[p.code];
+      probs.append(h('div', { class: 'pitem' },
+        h('div', { class: 'prow' },
+          h('b', null, p.code),
+          h('div', { class: 'bar' }, h('div', { style: 'width:' + Math.max(1, p.p * 100) + '%' })),
+          h('span', { class: 'pv' }, pct(p.p * 100))),
+        h('div', { class: 'pdesc' }, h('b', null, tt.name), ' · ', tt.summary),
+        h('div', { class: 'tags left' }, tt.strengths.map((s) => h('span', { class: 'tag' }, s)))));
+    });
     nodes.push(h('div', { class: 'card' },
       h('h2', null, '이 유형일 가능성'),
       h('p', { class: 'small muted' }, closeCall
-        ? '한 유형으로 확정하기에는 경계에 가까운 축이 있습니다. 아래 상위 유형을 함께 읽어 보세요. 이것이 정상적인 결과이며, 사람의 성향은 원래 연속적입니다.'
-        : '각 축의 확신도를 곱해 계산한 값입니다.'),
+        ? '한 유형으로 딱 정하기에는 애매한 부분이 있어요. 아래 유형들도 함께 읽어 보세요. 사람의 성향은 원래 "딱 나뉘는" 것이 아니라서 이런 결과도 자연스러워요.'
+        : '네 가지 성향이 각각 맞을 확률을 곱해서 계산한 값이에요.'),
       probs));
 
-    const dimCard = h('div', { class: 'card' }, h('h2', null, '축별 정밀 결과'));
+    const dimCard = h('div', { class: 'card' }, h('h2', null, '성향별 자세한 결과'));
     res.dims.forEach((d) => dimCard.append(renderDim(d)));
     nodes.push(dimCard);
 
     nodes.push(h('div', { class: 'card noprint' },
-      h('h2', null, '결과 활용'),
+      h('h2', null, '결과 저장하기'),
       h('div', { class: 'row' },
-        h('button', { class: 'btn', onclick: () => download(res) }, '결과 JSON 내려받기'),
+        h('button', { class: 'btn', onclick: () => download(res) }, '결과 파일(JSON) 내려받기'),
         h('button', { class: 'btn', onclick: (e) => copySummary(res, e.currentTarget) }, '요약 복사'),
         h('button', { class: 'btn', onclick: () => window.print() }, '인쇄'),
         h('button', { class: 'btn', onclick: () => { if (confirm('결과를 지우고 처음부터 다시 검사할까요?')) { clear(); state = null; render(); } } }, '다시 검사')),
-      h('p', { class: 'small muted', style: 'margin-top:12px' }, 'JSON에는 문항별 응답이 들어 있어, 개발자용 분석 도구(tools/analyze.js)로 신뢰도를 점검하는 데 쓸 수 있습니다.')));
+      h('p', { class: 'small muted', style: 'margin-top:12px' }, '결과 파일에는 문항별 답이 들어 있어요. 개발자용 분석 도구(tools/analyze.js)로 검사가 믿을 만한지 확인하는 데 쓸 수 있어요.')));
 
     mount(h('div', null, nodes));
   }
@@ -249,6 +272,7 @@
       schema: 'pmbti-result-v1',
       sessionId: String(state.seed),
       startedAt: state.startedAt, finishedAt: state.finishedAt,
+      demo: state.demo || { gender: '', age: '' },
       order: state.queue.slice(0, state.index),
       answers: Object.keys(state.answers).map((id) => ({ id: id, value: state.answers[id].value, ms: state.answers[id].ms })),
       extendedDims: state.extDims,

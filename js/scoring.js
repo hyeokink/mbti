@@ -119,6 +119,7 @@
     return {
       id: dim.id, pos: dim.pos, neg: dim.neg, title: dim.title,
       posName: dim.posName, negName: dim.negName,
+      posEasy: dim.posEasy, negEasy: dim.negEasy, desc: dim.desc,
       n: n, mean: mean, sd: sd, se: se,
       pFirst: pFirst,
       confidence: Math.max(pFirst, 1 - pFirst),
@@ -167,14 +168,14 @@
     Bank.VALIDITY.filter((v) => v.kind === 'attn').forEach((v) => {
       if (answers[v.id]) { attnSeen++; if (answers[v.id].value !== v.expected) fails++; }
     });
-    if (fails >= 2) flags.push({ key: 'attention', level: 'bad', msg: '주의 확인 문항을 모두 놓쳤습니다. 문항을 읽지 않고 응답했을 가능성이 큽니다.' });
-    else if (fails === 1) flags.push({ key: 'attention', level: 'warn', msg: '주의 확인 문항 중 하나를 놓쳤습니다.' });
+    if (fails >= 2) flags.push({ key: 'attention', level: 'bad', msg: '잘 읽고 있는지 확인하는 문항을 둘 다 놓쳤어요. 문항을 읽지 않고 답했을 수 있어요.' });
+    else if (fails === 1) flags.push({ key: 'attention', level: 'warn', msg: '잘 읽고 있는지 확인하는 문항 하나를 놓쳤어요.' });
 
     // 2) 사회적 바람직성 (자신을 지나치게 좋게 보이려는 경향)
     const sd = Bank.VALIDITY.filter((v) => v.kind === 'sd' && answers[v.id]).map((v) => answers[v.id].value);
     if (sd.length >= 3) {
       const m = sd.reduce((a, b) => a + b, 0) / sd.length;
-      if (m >= 4.25) flags.push({ key: 'desirability', level: 'warn', msg: '자신을 이상적으로 보이려는 응답 경향이 강합니다. 실제 모습보다 "되고 싶은 모습"으로 답했을 수 있습니다.' });
+      if (m >= 4.25) flags.push({ key: 'desirability', level: 'warn', msg: '좋은 모습으로 보이려는 답이 많았어요. 실제 나보다 "되고 싶은 나"로 답했을 수 있어요.' });
     }
 
     // 3) 동일 응답 반복 (역문항이 섞여 있어 같은 답이 길게 이어지기 어렵다)
@@ -184,19 +185,25 @@
       run = v === prev ? run + 1 : 1; prev = v;
       if (run > longest) longest = run;
     });
-    if (longest >= 14) flags.push({ key: 'straight', level: 'bad', msg: '같은 답이 ' + longest + '문항 연속으로 반복되었습니다.' });
-    else if (longest >= 10) flags.push({ key: 'straight', level: 'warn', msg: '같은 답이 ' + longest + '문항 연속으로 반복되었습니다.' });
+    if (longest >= 14) flags.push({ key: 'straight', level: 'bad', msg: '같은 답을 ' + longest + '문항 연속으로 골랐어요.' });
+    else if (longest >= 10) flags.push({ key: 'straight', level: 'warn', msg: '같은 답을 ' + longest + '문항 연속으로 골랐어요.' });
 
     // 4) 무조건 동의/부정 경향
     if (trait.length >= 20) {
       const mean = trait.reduce((a, id) => a + answers[id].value, 0) / trait.length;
-      if (mean >= 4.2) flags.push({ key: 'acquiescence', level: 'warn', msg: '대부분의 문항에 "그렇다"로 답했습니다. 역문항이 균형을 맞추므로 점수가 중간으로 수렴했을 수 있습니다.' });
-      else if (mean <= 1.8) flags.push({ key: 'acquiescence', level: 'warn', msg: '대부분의 문항에 "그렇지 않다"로 답했습니다.' });
+      if (mean >= 4.2) flags.push({ key: 'acquiescence', level: 'warn', msg: '대부분 "그렇다"로 답했어요. 반대 뜻 문항이 섞여 있어서 결과가 중간으로 나왔을 수 있어요.' });
+      else if (mean <= 1.8) flags.push({ key: 'acquiescence', level: 'warn', msg: '대부분 "아니다"로 답했어요.' });
+    }
+
+    // 4-1) 양 극단(1점·5점) 쏠림 — 극단 응답 습관이 있으면 퍼센트가 실제보다 크게 나올 수 있다
+    if (trait.length >= 20) {
+      const extremeRate = trait.filter((id) => answers[id].value === 1 || answers[id].value === 5).length / trait.length;
+      if (extremeRate >= 0.65) flags.push({ key: 'extreme', level: 'warn', msg: '대부분의 문항에서 "전혀 아니다"나 "매우 그렇다" 같은 끝 선택지를 골랐어요. 퍼센트가 실제보다 크게 나왔을 수 있으니 글자(방향) 위주로 봐 주세요.' });
     }
 
     // 5) 응답 속도
     const ms = answered.map((id) => answers[id].ms).filter((x) => x > 0);
-    if (ms.length >= 20 && median(ms) < 800) flags.push({ key: 'speed', level: 'warn', msg: '응답 속도가 매우 빠릅니다 (중앙값 ' + Math.round(median(ms)) + 'ms). 문항을 충분히 읽지 않았을 수 있습니다.' });
+    if (ms.length >= 20 && median(ms) < 800) flags.push({ key: 'speed', level: 'warn', msg: '답하는 속도가 아주 빨라요 (중간값 ' + Math.round(median(ms)) + 'ms). 문항을 다 읽지 않았을 수 있어요.' });
 
     const level = flags.some((f) => f.level === 'bad') ? 'bad' : flags.length ? 'warn' : 'ok';
     return { level: level, flags: flags, attnSeen: attnSeen, longestRun: longest };

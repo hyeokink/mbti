@@ -117,3 +117,25 @@ p { margin: 0 0 10px; }
   100% { opacity: 1; }
 }
 @media (prefers-reduced-motion: reduce) { .banner-fade .bf-top { animation: none; } }
+
+/* 결과: 양 끝 성향 글자 크게 */
+.pole-labels { display: flex; justify-content: space-between; gap: 12px; margin: 14px 0 8px; font-weight: 600; }
+.pole { flex: 1 1 0; min-width: 0; }
+.pole.right { text-align: right; }
+.pl-main { font-size: 22px; font-weight: 800; line-height: 1.25; letter-spacing: -0.02em; }
+.pl-main b { color: var(--accent); font-size: 26px; }
+.pl-easy { font-size: 14px; font-weight: 500; color: var(--muted); margin-top: 3px; line-height: 1.4; word-break: keep-all; }
+@media (max-width: 420px) { .pl-main { font-size: 19px; } .pl-main b { font-size: 23px; } .pl-easy { font-size: 13px; } }
+.frow { font-size: 13px; grid-template-columns: 130px 1fr 56px; }
+.dimhead .dt { font-size: 17px; }
+
+/* 이 유형일 가능성: 유형별 설명 */
+.pitem { padding: 12px 0; border-top: 1px solid var(--line); }
+.pitem:first-child { border-top: 0; padding-top: 0; }
+.pdesc { font-size: 14px; margin-top: 8px; line-height: 1.55; }
+.tags.left { justify-content: flex-start; margin: 8px 0 0; }
+.prow { font-size: 16px; }
+
+/* 인트로: 선택 입력 */
+.demo { background: var(--accent-soft); border-radius: 12px; padding: 12px 14px; margin: 0 0 16px; }
+.demo select { font: inherit; margin-left: 4px; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--ink); }
