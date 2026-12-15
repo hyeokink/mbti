@@ -1,0 +1,132 @@
+/* 단위 테스트 — 실행: node tests/run.js  (외부 패키지 불필요) */
+const assert = require('assert');
+const Bank = require('../js/bank.js');
+const S = require('../js/scoring.js');
+const { simulate } = require('../tools/simulate.js');
+
+let passed = 0;
+function test(name, fn) {
+  try { fn(); passed++; console.log('  ✓ ' + name); }
+  catch (e) { console.error('  ✗ ' + name + '\n    ' + e.message); process.exitCode = 1; }
+}
+
+console.log('문항 은행');
+test('특성 문항 64개, ID 중복 없음', () => {
+  assert.strictEqual(Bank.ITEMS.length, 64);
+  assert.strictEqual(new Set(Object.keys(Bank.ITEMS_BY_ID)).size, 64 + Bank.VALIDITY.length);
+});
+test('축마다 16문항, + 8개 / − 8개 (역문항 균형)', () => {
+  Bank.DIMS.forEach((d) => {
+    const its = Bank.ITEMS.filter((i) => i.dim === d.id);
+    assert.strictEqual(its.length, 16);
+    assert.strictEqual(its.filter((i) => i.sign === 1).length, 8);
+    assert.strictEqual(its.filter((i) => i.sign === -1).length, 8);
+  });
+});
+test('축마다 핵심 12문항 (+6 / −6), 패싯마다 핵심 3문항', () => {
+  Bank.DIMS.forEach((d) => {
+    const core = Bank.ITEMS.filter((i) => i.dim === d.id && i.core);
+    assert.strictEqual(core.length, 12);
+    assert.strictEqual(core.filter((i) => i.sign === 1).length, 6);
+    d.facets.forEach((f, fi) => assert.strictEqual(core.filter((i) => i.facetIdx === fi).length, 3));
+  });
+});
+
+console.log('문항 큐');
+test('핵심 큐 = 특성 48 + 타당성 6, 중복 없음', () => {
+  const q = S.buildCoreQueue(123);
+  assert.strictEqual(q.length, 54);
+  assert.strictEqual(new Set(q.map((i) => i.id)).size, 54);
+  assert.strictEqual(q.filter((i) => i.kind === 'trait').length, 48);
+  assert.strictEqual(q.filter((i) => i.kind !== 'trait').length, 6);
+});
+test('같은 시드면 같은 순서, 다른 시드면 다른 순서', () => {
+  const a = S.buildCoreQueue(1).map((i) => i.id).join();
+  assert.strictEqual(a, S.buildCoreQueue(1).map((i) => i.id).join());
+  assert.notStrictEqual(a, S.buildCoreQueue(2).map((i) => i.id).join());
+});
+test('추가 큐는 선택한 축의 비핵심 문항 4개씩', () => {
+  const q = S.buildExtensionQueue(['EI', 'JP'], 5);
+  assert.strictEqual(q.length, 8);
+  assert.ok(q.every((i) => !i.core && (i.dim === 'EI' || i.dim === 'JP')));
+});
+
+console.log('채점');
+function answerAll(fn) {
+  const a = {};
+  Bank.ITEMS.forEach((i) => { a[i.id] = { value: fn(i), ms: 3000 }; });
+  return a;
+}
+test('모든 문항에서 첫 극(E,S,T,J)에 최대 동의 → ESTJ, 100%', () => {
+  const r = S.summarize(answerAll((i) => (i.sign === 1 ? 5 : 1)), []);
+  assert.strictEqual(r.code, 'ESTJ');
+  r.dims.forEach((d) => assert.strictEqual(d.pctFirst, 100));
+});
+test('모든 문항에서 둘째 극(I,N,F,P)에 최대 동의 → INFP, 0%', () => {
+  const r = S.summarize(answerAll((i) => (i.sign === 1 ? 1 : 5)), []);
+  assert.strictEqual(r.code, 'INFP');
+  r.dims.forEach((d) => assert.strictEqual(d.pctFirst, 0));
+});
+test('전부 "보통이다" → 모든 축 경계, 추가 문항 대상', () => {
+  const core = {};
+  Bank.ITEMS.filter((i) => i.core).forEach((i) => { core[i.id] = { value: 3, ms: 3000 }; });
+  const sc = S.scoreAll(core);
+  sc.forEach((d) => { assert.strictEqual(d.clarity, 'borderline'); assert.ok(Math.abs(d.pFirst - 0.5) < 1e-9); });
+  assert.deepStrictEqual(S.needsExtension(sc, core), ['EI', 'SN', 'TF', 'JP']);
+});
+test('뚜렷한 응답은 추가 문항 불필요', () => {
+  const core = {};
+  Bank.ITEMS.filter((i) => i.core).forEach((i) => { core[i.id] = { value: i.sign === 1 ? 5 : 1, ms: 3000 }; });
+  assert.deepStrictEqual(S.needsExtension(S.scoreAll(core), core), []);
+});
+test('유형 확률 16개, 합이 1', () => {
+  const r = S.summarize(answerAll((i) => (i.id.charCodeAt(3) % 5) + 1), []);
+  assert.strictEqual(r.probs.length, 16);
+  assert.ok(Math.abs(r.probs.reduce((a, p) => a + p.p, 0) - 1) < 1e-9);
+});
+test('정규분포 누적함수 sanity', () => {
+  assert.ok(Math.abs(S.phi(0) - 0.5) < 1e-6);
+  assert.ok(Math.abs(S.phi(1.645) - 0.95) < 1e-3);
+});
+
+console.log('응답 타당성');
+test('정상 응답은 경고 없음', () => {
+  const q = S.buildCoreQueue(9);
+  const a = {};
+  q.forEach((i, k) => {
+    if (i.kind === 'attn') a[i.id] = { value: i.expected, ms: 3000 };
+    else if (i.kind === 'sd') a[i.id] = { value: 2, ms: 3000 };
+    else a[i.id] = { value: 1 + ((k * 7) % 5), ms: 3000 };
+  });
+  assert.strictEqual(S.validity(a, q.map((i) => i.id)).level, 'ok');
+});
+test('주의 문항 2개 모두 실패 → bad', () => {
+  const q = S.buildCoreQueue(9); const a = {};
+  q.forEach((i, k) => { a[i.id] = { value: i.kind === 'attn' ? (i.expected === 4 ? 1 : 5) : 1 + (k % 5), ms: 3000 }; });
+  assert.strictEqual(S.validity(a, q.map((i) => i.id)).level, 'bad');
+});
+test('전부 같은 답 → 연속 응답 감지', () => {
+  const q = S.buildCoreQueue(9); const a = {};
+  q.forEach((i) => { a[i.id] = { value: 3, ms: 3000 }; });
+  const v = S.validity(a, q.map((i) => i.id));
+  assert.ok(v.flags.some((f) => f.key === 'straight'));
+});
+test('매우 빠른 응답 → speed 경고', () => {
+  const q = S.buildCoreQueue(9); const a = {};
+  q.forEach((i, k) => { a[i.id] = { value: i.kind === 'attn' ? i.expected : 1 + (k % 5), ms: 200 }; });
+  assert.ok(S.validity(a, q.map((i) => i.id)).flags.some((f) => f.key === 'speed'));
+});
+test('사회적 바람직성 문항 전부 5 → desirability 경고', () => {
+  const q = S.buildCoreQueue(9); const a = {};
+  q.forEach((i, k) => { a[i.id] = { value: i.kind === 'attn' ? i.expected : i.kind === 'sd' ? 5 : 1 + (k % 5), ms: 3000 }; });
+  assert.ok(S.validity(a, q.map((i) => i.id)).flags.some((f) => f.key === 'desirability'));
+});
+
+console.log('시뮬레이션 (논리 점검)');
+test('적응형 추가 문항이 정확도를 떨어뜨리지 않고, 전체 축 정확도 85% 이상', () => {
+  const s = simulate({ n: 2500, seed: 11 });
+  assert.ok(s.finalOK >= s.coreOK, '최종 정확도가 핵심만보다 낮음');
+  assert.ok(s.finalOK / s.dimTotal >= 0.85, '축 정확도 ' + (s.finalOK / s.dimTotal));
+});
+
+console.log('\n' + passed + '개 통과' + (process.exitCode ? ' (실패 있음)' : ''));
