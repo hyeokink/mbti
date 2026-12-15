@@ -29,7 +29,8 @@
     }
     return el;
   }
-  function mount(node) { app.replaceChildren(node); window.scrollTo(0, 0); }
+  // size: 'narrow'(문항) | 'mid'(소개) | 'wide'(결과) — 화면이 넓을수록 결과를 여러 칸으로 배치한다.
+  function mount(node, size) { app.className = size || 'narrow'; app.replaceChildren(node); window.scrollTo(0, 0); }
   const pct = (x) => Math.round(x) + '%';
 
   /* ---------- 저장 ---------- */
@@ -88,7 +89,14 @@
     const banner = h('div', { class: 'banner-fade', role: 'img', 'aria-label': ALT },
       h('img', { class: 'bf-base', src: 'assets/banner-day.jpg', alt: '', decoding: 'async' }),
       h('img', { class: 'bf-top', src: 'assets/banner-night.jpg', alt: '', decoding: 'async' }));
-    mount(h('div', null, banner, h('div', { class: 'card' },
+    const st = Share.sharedType();
+    const sharedCard = st ? h('div', { class: 'card shared' },
+      h('div', { class: 'small muted' }, '친구가 공유한 결과'),
+      h('div', { class: 'code sm' }, st),
+      h('div', { class: 'tname' }, TYPES[st].name),
+      h('p', null, TYPES[st].summary),
+      h('p', { class: 'small muted' }, '나는 어떤 유형일까요? 검사를 하면 내 결과와 함께, 나와 잘 맞는 유형과 맞춰 가야 할 유형도 알려 드려요.')) : null;
+    mount(h('div', null, banner, sharedCard, h('div', { class: 'card' },
       h('ul', { class: 'points' },
         h('li', null, h('b', null, '얼마나 그런지까지 · '), '5단계로 답하면 "어느 쪽인지"뿐 아니라 "얼마나"까지 알려 줘요'),
         h('li', null, h('b', null, '세부 모습으로 나눠서 · '), '한 가지 성향을 4가지 모습으로 나눠 살펴봐요'),
@@ -110,7 +118,7 @@
         resumable ? h('button', { class: 'btn', onclick: () => { state = saved; render(); } }, '이어서 하기 (' + saved.index + '문항 진행)') : null,
         finished ? h('button', { class: 'btn', onclick: () => { state = saved; render(); } }, '지난 결과 보기') : null
       )
-    )));
+    )), 'mid');
   }
 
   function renderQuestion() {
@@ -163,8 +171,18 @@
       h('div', { class: 'marker', style: 'left:' + x + '%' }));
   }
 
+  function pctMine(d) { return Math.round(d.letter === d.pos ? d.pctFirst : 100 - d.pctFirst); }
+
+  function toast(msg) {
+    let t = document.getElementById('toast');
+    if (!t) { t = h('div', { id: 'toast', class: 'toast', role: 'status', 'aria-live': 'polite' }); document.body.append(t); }
+    t.textContent = msg; t.classList.add('show');
+    clearTimeout(toast.timer); toast.timer = setTimeout(() => t.classList.remove('show'), 2800);
+  }
+
   function renderDim(d) {
-    const dominantPct = d.letter === d.pos ? d.pctFirst : 100 - d.pctFirst;
+    const ip = Insights.axisInterpretation(d);
+    const dominantPct = pctMine(d);
     const facets = h('div', { class: 'facets' });
     d.facets.forEach((f) => {
       if (f.pct === null) return;
@@ -173,7 +191,16 @@
         h('div', { class: 'ftrack' }, h('i', { style: 'left:' + (100 - f.pct) + '%' })),
         h('span', null, (f.pct >= 50 ? d.pos : d.neg) + ' ' + pct(f.pct >= 50 ? f.pct : 100 - f.pct))));
     });
-    return h('div', { class: 'dim' },
+    const interp = h('div', { class: 'interp' },
+      h('div', { class: 'ip-head' }, ip.headline),
+      h('p', null, ip.body),
+      ip.strong.length ? h('div', { class: 'ip-box' }, h('b', null, ip.strongTitle),
+        h('ul', null, ip.strong.map((x) => h('li', null, h('b', null, x.name + ' · ' + x.letter + ' ' + x.pct + '%'), ' — ' + x.text)))) : null,
+      ip.opposite.length ? h('div', { class: 'ip-box opp' }, h('b', null, '반대 경향이 나온 부분'),
+        h('ul', null, ip.opposite.map((x) => h('li', null, h('b', null, x.name + ' · ' + x.letter + ' ' + x.pct + '%'), ' — ' + x.text)))) : null,
+      ip.guide ? h('div', { class: 'ip-box guide' }, h('b', null, ip.guide.title), ip.guide.lines.map((l) => h('p', null, l))) : null);
+
+    return h('div', { class: 'card axis' },
       h('div', { class: 'dimhead' },
         h('span', { class: 'dt' }, d.title, ' · ', h('span', { class: 'muted' }, d.pos + '/' + d.neg)),
         h('span', { class: 'badge' }, d.letter + ' ' + pct(dominantPct) + ' · ' + CLARITY_LABEL[d.clarity])),
@@ -190,35 +217,89 @@
         h('span', null, '이 글자(' + d.letter + ')일 확률 ', h('b', null, pct(d.confidence * 100))),
         h('span', null, '문항 ', d.n, '개')),
       facets,
-      d.mixed ? h('div', { class: 'note' }, '세부 모습마다 답이 많이 달랐어요. 상황에 따라 다르게 행동하는 편일 수 있어요.') : null,
-      d.clarity === 'borderline' ? h('div', { class: 'note' }, '이 부분은 거의 중간이에요. 글자는 참고만 하고, 반대 글자의 특징도 함께 읽어 보세요.') : null
-    );
+      interp);
+  }
+
+  /* 궁합 카드 한 장 (펼치면 자세한 설명) */
+  function renderPair(p, open) {
+    const tt = TYPES[p.other];
+    const chips = [];
+    if (p.shared.length) chips.push(h('span', { class: 'chip same' }, '같은 점 ' + p.shared.join('·')));
+    if (p.diff.length) chips.push(h('span', { class: 'chip diff' }, '다른 점 ' + p.diff.join(' · ')));
+    const secs = p.sections.filter((x) => (x.items && x.items.length) || (x.list && x.list.length)).map((sec) => h('div', { class: 'cp-sec' },
+      h('h4', null, sec.title),
+      sec.items ? sec.items.map((it) => h('div', { class: 'cp-item' },
+        h('div', { class: 'cp-ihead' }, it.head),
+        h('p', null, it.text),
+        h('p', { class: 'cp-ex' }, h('b', null, '예) '), it.example))) : null,
+      sec.list ? h('ul', null, sec.list.map((x) => h('li', null, x))) : null));
+    return h('details', { class: 'cpair ' + p.kind, open: !!open },
+      h('summary', null,
+        h('span', { class: 'cp-code' }, p.other),
+        h('span', { class: 'cp-name' }, tt.name),
+        h('span', { class: 'cp-chips' }, chips)),
+      h('div', { class: 'cp-body' }, h('p', { class: 'small muted' }, tt.summary), secs));
+  }
+
+  function renderCompat(code) {
+    const cp = Insights.compatFor(code);
+    return h('div', { class: 'compat' },
+      h('div', { class: 'card cgood' },
+        h('h2', null, '잘 맞는 유형'),
+        h('p', { class: 'small muted' }, '나와 비슷하게 세상을 보거나, 서로의 부족한 점을 채워 주는 유형이에요. 누르면 자세한 이야기가 펼쳐져요.'),
+        cp.good.map((p, i) => renderPair(p, i === 0))),
+      h('div', { class: 'card chard' },
+        h('h2', null, '맞춰 가야 할 유형'),
+        h('p', { class: 'small muted' }, '"나쁜 사이"가 아니라 "설명서가 필요한 사이"예요. 왜 부딪히는지 알면 훨씬 편해져요.'),
+        cp.hard.map((p, i) => renderPair(p, i === 0))));
   }
 
   function renderResult() {
     const res = Scoring.summarize(state.answers, state.queue.slice(0, state.index));
     const t = TYPES[res.code];
     const v = res.validity;
-    const nodes = [];
+    const top = [];
 
     if (v.level !== 'ok') {
-      nodes.push(h('div', { class: 'banner ' + v.level },
+      top.push(h('div', { class: 'banner ' + v.level },
         h('b', null, v.level === 'bad' ? '결과를 믿기 어려워요. 다시 한번 해 보는 것을 권해요.' : '결과를 볼 때 참고하세요.'),
         h('ul', null, v.flags.map((f) => h('li', null, f.msg)))));
     }
 
-    nodes.push(h('div', { class: 'card hero' },
+    /* ----- 왼쪽(넓은 화면에서는 고정): 내 유형 + 공유 ----- */
+    const hero = h('div', { class: 'card hero' },
       h('div', { class: 'muted small' }, '나의 유형'),
       h('div', { class: 'code' }, res.code),
       h('div', { class: 'tname' }, t.name),
       h('p', null, t.summary),
       h('div', { class: 'tags' }, t.strengths.map((s) => h('span', { class: 'tag' }, s))),
-      h('p', { class: 'small muted' }, '이렇게 해 보세요: ' + t.growth)));
+      h('p', { class: 'small muted' }, '이렇게 해 보세요: ' + t.growth));
 
-    const top = res.top;
-    const closeCall = top.length > 1 && top[0].p < 0.6;
+    const doShare = (fn) => {
+      fn(res).then((r) => {
+        if (r === 'copied') toast('복사했어요. 원하는 곳에 붙여 넣어 주세요.');
+        else if (r === 'copied-kakao') toast('링크를 복사했어요. 카카오톡 대화창에 붙여 넣어 주세요.');
+      }).catch(() => toast('공유하지 못했어요. 링크 복사를 이용해 주세요.'));
+    };
+    const shareCard = h('div', { class: 'card share noprint' },
+      h('h2', null, '결과 공유하기'),
+      h('p', { class: 'small muted' }, '공유 링크에는 유형 코드(' + res.code + ')만 들어가요. 내 답이나 점수는 담기지 않아요.'),
+      h('div', { class: 'sharebtns' },
+        h('button', { class: 'btn kakao', onclick: () => doShare(Share.kakaoShare) }, h('span', { class: 'ico' }, '💬'), '카카오톡 공유'),
+        h('button', { class: 'btn primary', onclick: () => doShare(Share.nativeShare) }, h('span', { class: 'ico' }, '📤'), '공유하기'),
+        h('button', { class: 'btn', onclick: () => Share.copyLink(res).then(() => toast('링크를 복사했어요.'), () => toast('복사하지 못했어요.')) }, h('span', { class: 'ico' }, '🔗'), '링크 복사'),
+        h('button', { class: 'btn', onclick: () => Share.copySummary(res).then(() => toast('결과 요약을 복사했어요.'), () => toast('복사하지 못했어요.')) }, h('span', { class: 'ico' }, '📋'), '요약 복사')));
+    const side = h('div', { class: 'rg-side' }, hero, shareCard);
+
+    /* ----- 오른쪽: 설명들 ----- */
+    const ov = Insights.overview(res.dims);
+    const overview = h('div', { class: 'card' },
+      h('h2', null, '나의 성향 한눈에 보기'),
+      h('ul', { class: 'ovlist' }, ov.map((l) => h('li', null, l))));
+
+    const closeCall = res.top.length > 1 && res.top[0].p < 0.6;
     const probs = h('div', { class: 'probs' });
-    top.forEach((p) => {
+    res.top.forEach((p) => {
       const tt = TYPES[p.code];
       probs.append(h('div', { class: 'pitem' },
         h('div', { class: 'prow' },
@@ -228,43 +309,35 @@
         h('div', { class: 'pdesc' }, h('b', null, tt.name), ' · ', tt.summary),
         h('div', { class: 'tags left' }, tt.strengths.map((s) => h('span', { class: 'tag' }, s)))));
     });
-    nodes.push(h('div', { class: 'card' },
+    const probCard = h('div', { class: 'card' },
       h('h2', null, '이 유형일 가능성'),
       h('p', { class: 'small muted' }, closeCall
         ? '한 유형으로 딱 정하기에는 애매한 부분이 있어요. 아래 유형들도 함께 읽어 보세요. 사람의 성향은 원래 "딱 나뉘는" 것이 아니라서 이런 결과도 자연스러워요.'
         : '네 가지 성향이 각각 맞을 확률을 곱해서 계산한 값이에요.'),
-      probs));
+      probs);
 
-    const dimCard = h('div', { class: 'card' }, h('h2', null, '성향별 자세한 결과'));
-    res.dims.forEach((d) => dimCard.append(renderDim(d)));
-    nodes.push(dimCard);
+    const axes = h('div', { class: 'axes-grid' }, res.dims.map(renderDim));
 
-    nodes.push(h('div', { class: 'card noprint' },
+    const compat = renderCompat(res.code);
+    const compatNote = h('p', { class: 'small muted compat-note' },
+      '※ 궁합 이야기는 연구로 검증된 "궁합표"가 아니라, 성향 차이 때문에 생길 수 있는 모습을 풀어 쓴 읽을거리예요. 같은 유형이어도 사람마다 많이 다르고, 서로 이해하려는 노력이 더 중요해요.');
+
+    const actions = h('div', { class: 'card noprint' },
       h('h2', null, '결과 저장하기'),
       h('div', { class: 'row' },
         h('button', { class: 'btn', onclick: () => download(res) }, '결과 파일(JSON) 내려받기'),
-        h('button', { class: 'btn', onclick: (e) => copySummary(res, e.currentTarget) }, '요약 복사'),
         h('button', { class: 'btn', onclick: () => window.print() }, '인쇄'),
         h('button', { class: 'btn', onclick: () => { if (confirm('결과를 지우고 처음부터 다시 검사할까요?')) { clear(); state = null; render(); } } }, '다시 검사')),
-      h('p', { class: 'small muted', style: 'margin-top:12px' }, '결과 파일에는 문항별 답이 들어 있어요. 개발자용 분석 도구(tools/analyze.js)로 검사가 믿을 만한지 확인하는 데 쓸 수 있어요.')));
+      h('p', { class: 'small muted', style: 'margin-top:12px' }, '결과 파일에는 문항별 답이 들어 있어요. 개발자용 분석 도구(tools/analyze.js)로 검사가 믿을 만한지 확인하는 데 쓸 수 있어요.'));
 
-    mount(h('div', null, nodes));
-  }
+    const main = h('div', { class: 'rg-main' },
+      overview, probCard,
+      h('h2', { class: 'sec-title' }, '성향별 자세한 결과'), axes,
+      h('h2', { class: 'sec-title' }, '사람들과의 궁합'), compat, compatNote,
+      actions);
 
-  function summaryText(res) {
-    const lines = ['정밀 성향 검사 결과: ' + res.code + ' (' + TYPES[res.code].name + ')'];
-    res.dims.forEach((d) => {
-      const dp = d.letter === d.pos ? d.pctFirst : 100 - d.pctFirst;
-      lines.push(' - ' + d.title + ': ' + d.letter + ' ' + pct(dp) + ' (' + CLARITY_LABEL[d.clarity] + ', 확신도 ' + pct(d.confidence * 100) + ')');
-    });
-    lines.push('상위 후보: ' + res.top.map((p) => p.code + ' ' + pct(p.p * 100)).join(', '));
-    return lines.join('\n');
-  }
-
-  function copySummary(res, btn) {
-    const done = () => { const o = btn.textContent; btn.textContent = '복사됨 ✓'; setTimeout(() => { btn.textContent = o; }, 1500); };
-    try { navigator.clipboard.writeText(summaryText(res)).then(done, () => alert(summaryText(res))); }
-    catch (e) { alert(summaryText(res)); }
+    mount(h('div', null, top, h('div', { class: 'result-grid' }, side, main)), 'wide');
+    Share.preloadKakao();
   }
 
   function download(res) {

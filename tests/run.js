@@ -3,6 +3,7 @@ const assert = require('assert');
 const Bank = require('../js/bank.js');
 const S = require('../js/scoring.js');
 const { simulate } = require('../tools/simulate.js');
+const Insights = require('../js/insights.js');
 
 let passed = 0;
 function test(name, fn) {
@@ -134,6 +135,66 @@ test('사회적 바람직성 문항 전부 5 → desirability 경고', () => {
   const q = S.buildCoreQueue(9); const a = {};
   q.forEach((i, k) => { a[i.id] = { value: i.kind === 'attn' ? i.expected : i.kind === 'sd' ? 5 : 1 + (k % 5), ms: 3000 }; });
   assert.ok(S.validity(a, q.map((i) => i.id)).flags.some((f) => f.key === 'desirability'));
+});
+
+
+console.log('궁합·해석 콘텐츠');
+const CODES = [];
+'EI'.split('').forEach((a) => 'SN'.split('').forEach((b) => 'TF'.split('').forEach((c) => 'JP'.split('').forEach((d) => CODES.push(a + b + c + d)))));
+test('16유형 모두 궁합 정의 (잘 맞는 3 / 맞춰 갈 2, 자기 자신·중복 없음)', () => {
+  assert.strictEqual(CODES.length, 16);
+  CODES.forEach((c) => {
+    const e = Insights.COMPAT[c];
+    assert.ok(e, c + ' 없음');
+    assert.strictEqual(e.good.length, 3); assert.strictEqual(e.hard.length, 2);
+    const all = e.good.concat(e.hard);
+    assert.strictEqual(new Set(all).size, 5, c + ' 중복');
+    all.forEach((o) => { assert.ok(CODES.includes(o), o); assert.notStrictEqual(o, c); });
+  });
+});
+test('잘 맞는 유형은 글자 2개 이상 공유, 맞춰 갈 유형은 3글자 이상 다름', () => {
+  CODES.forEach((c) => {
+    Insights.COMPAT[c].good.forEach((o) => {
+      const shared = [0, 1, 2, 3].filter((i) => c[i] === o[i]).length;
+      assert.ok(shared >= 2, c + '-' + o + ' 공통 ' + shared);
+    });
+    Insights.COMPAT[c].hard.forEach((o) => {
+      const diff = [0, 1, 2, 3].filter((i) => c[i] !== o[i]).length;
+      assert.ok(diff >= 3, c + '-' + o + ' 차이 ' + diff);
+    });
+  });
+});
+test('모든 궁합 설명이 비어 있지 않고 undefined 가 없다', () => {
+  CODES.forEach((c) => {
+    const r = Insights.compatFor(c);
+    r.good.concat(r.hard).forEach((p) => {
+      const json = JSON.stringify(p);
+      assert.ok(!/undefined|null/.test(json), c + '-' + p.other);
+      assert.ok(p.sections.length >= 3);
+      p.sections.forEach((sec) => assert.ok((sec.items && sec.items.length) || (sec.list && sec.list.length), c + '-' + p.other + ' 빈 섹션 ' + sec.title));
+      if (p.kind === 'hard') assert.ok(p.sections.some((x) => /거리를 두고/.test(x.title)));
+      p.sections.forEach((sec) => (sec.items || []).forEach((it) => assert.ok(it.example && it.text)));
+    });
+  });
+});
+test('축별 해석: 반대 경향 패싯을 찾아낸다', () => {
+  // E 쪽 축 점수에서 '힘을 얻는 방법' 패싯만 I 쪽인 상황을 만든다
+  const a = {};
+  Bank.ITEMS.filter((i) => i.dim === 'EI').forEach((i) => {
+    const towardE = i.facetIdx !== 3;
+    a[i.id] = { value: (towardE ? i.sign === 1 : i.sign === -1) ? 5 : 1, ms: 3000 };
+  });
+  const d = S.scoreDimension(Bank.DIMS[0], a);
+  assert.strictEqual(d.letter, 'E');
+  const ip = Insights.axisInterpretation(d);
+  assert.strictEqual(ip.opposite.length, 1);
+  assert.strictEqual(ip.opposite[0].name, '힘을 얻는 방법');
+  assert.ok(ip.guide && ip.guide.lines.length >= 3);
+});
+test('축별 해석: 거의 중간이면 번갈아 쓰는 성향 설명', () => {
+  const a = {}; Bank.ITEMS.filter((i) => i.dim === 'JP').forEach((i) => { a[i.id] = { value: 3, ms: 3000 }; });
+  const ip = Insights.axisInterpretation(S.scoreDimension(Bank.DIMS[3], a));
+  assert.ok(/거의 비슷/.test(ip.headline) && /번갈아/.test(ip.body));
 });
 
 console.log('시뮬레이션 (논리 점검)');

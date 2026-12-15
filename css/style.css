@@ -19,11 +19,14 @@ body {
   font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif;
   line-height: 1.6; -webkit-font-smoothing: antialiased;
 }
-.top { max-width: 760px; margin: 0 auto; padding: 18px 20px 6px; display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; }
+.top { max-width: 1280px; margin: 0 auto; padding: 18px 20px 6px; display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; }
 .logo { font-weight: 800; font-size: 18px; letter-spacing: -0.02em; }
 .sub { color: var(--muted); font-size: 13px; }
-main { max-width: 760px; margin: 0 auto; padding: 12px 20px 30px; }
-.foot { max-width: 760px; margin: 0 auto; padding: 0 20px 40px; color: var(--muted); font-size: 12px; }
+main { margin: 0 auto; padding: 12px 20px 30px; }
+main.narrow { max-width: 780px; }
+main.mid { max-width: 980px; }
+main.wide { max-width: 1280px; }
+.foot { max-width: 1280px; margin: 0 auto; padding: 0 20px 40px; color: var(--muted); font-size: 12px; }
 
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 24px; margin-bottom: 16px; }
 h1 { font-size: 26px; margin: 0 0 8px; letter-spacing: -0.03em; line-height: 1.3; }
@@ -139,3 +142,112 @@ p { margin: 0 0 10px; }
 /* 인트로: 선택 입력 */
 .demo { background: var(--accent-soft); border-radius: 12px; padding: 12px 14px; margin: 0 0 16px; }
 .demo select { font: inherit; margin-left: 4px; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--ink); }
+
+/* =====================================================
+ * 반응형: 폰 → 폴드(접힘/펼침) → 아이패드 → 가로/데스크톱
+ *  ~420px  폴드 겉화면·작은 폰   : 한 줄 배치, 글자/여백 조금 줄임
+ *  700px~  폴드 펼침·아이패드 세로 : 축 카드 2열, 궁합 2열, 유형 후보 3열
+ *  1000px~ 아이패드 가로·노트북    : 왼쪽(내 유형+공유) 고정 + 오른쪽 설명
+ * ===================================================== */
+.result-grid { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+.rg-side, .rg-main { display: grid; gap: 16px; min-width: 0; align-content: start; }
+.rg-side .card, .rg-main .card { margin-bottom: 0; }
+.axes-grid, .compat { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+.axes-grid .card, .compat .card { margin-bottom: 0; }
+.sec-title { margin: 8px 2px 0; font-size: 20px; }
+.ovlist { margin: 0; padding-left: 18px; display: grid; gap: 8px; }
+.compat-note { margin: -4px 2px 0; }
+
+.card.shared { text-align: center; }
+.code.sm { font-size: 40px; }
+
+/* 축 카드 안 해석 */
+.interp { margin-top: 16px; padding-top: 14px; border-top: 1px dashed var(--line); font-size: 15px; }
+.ip-head { font-weight: 800; margin-bottom: 4px; }
+.ip-box { background: var(--accent-soft); border-radius: 12px; padding: 12px 14px; margin-top: 10px; font-size: 14px; }
+.ip-box ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 6px; }
+.ip-box p { margin: 6px 0 0; }
+.ip-box.opp { background: var(--warn-bg); }
+.ip-box.guide { background: transparent; border: 1px solid var(--line); }
+
+/* 공유 버튼 */
+.sharebtns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.sharebtns .btn { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 12px 8px; }
+.btn.kakao { background: #FEE500; border-color: #FEE500; color: #191919; }
+.btn.kakao:hover { filter: brightness(.96); border-color: #e0cb00; }
+.ico { font-size: 16px; }
+.toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 20px); background: #222a3d; color: #fff; padding: 12px 18px; border-radius: 12px; font-size: 14px; opacity: 0; pointer-events: none; transition: all .25s; z-index: 50; max-width: 90vw; text-align: center; }
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* 궁합 */
+.cpair { border: 1px solid var(--line); border-radius: 12px; margin-top: 10px; background: var(--card); }
+.cpair > summary { list-style: none; cursor: pointer; padding: 12px 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.cpair > summary::-webkit-details-marker { display: none; }
+.cpair > summary::after { content: "＋"; margin-left: auto; color: var(--muted); font-weight: 700; }
+.cpair[open] > summary::after { content: "－"; }
+.cpair.good { border-left: 4px solid var(--ok); }
+.cpair.hard { border-left: 4px solid var(--warn); }
+.cp-code { font-weight: 900; font-size: 18px; letter-spacing: .05em; color: var(--accent); }
+.cp-name { font-weight: 700; }
+.cp-chips { display: flex; gap: 6px; flex-wrap: wrap; width: 100%; }
+.chip { font-size: 12px; padding: 2px 9px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.chip.diff { background: var(--warn-bg); color: var(--warn); }
+.cp-body { padding: 0 14px 14px; font-size: 14.5px; }
+.cp-sec { margin-top: 14px; }
+.cp-sec h4 { margin: 0 0 6px; font-size: 15px; }
+.cp-sec ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
+.cp-item { margin-bottom: 10px; }
+.cp-ihead { font-size: 13px; font-weight: 700; color: var(--accent); }
+.cp-item p { margin: 3px 0; }
+.cp-ex { background: var(--accent-soft); border-radius: 10px; padding: 8px 12px; font-size: 14px; }
+
+/* ---- 아주 좁은 화면 (폴드 겉화면 등) ---- */
+@media (max-width: 380px) {
+  main { padding-left: 12px; padding-right: 12px; }
+  .card { padding: 16px; }
+  .code { font-size: 40px; }
+  .pl-main { font-size: 17px; } .pl-main b { font-size: 20px; } .pl-easy { font-size: 12px; }
+  .frow { grid-template-columns: 96px 1fr 50px; font-size: 12px; }
+  .likert .l { font-size: 10px; } .likert .n { font-size: 17px; }
+  .sharebtns { grid-template-columns: 1fr; }
+}
+
+/* ---- 폴드 펼침 / 아이패드 세로 (700px~) ---- */
+@media (min-width: 700px) {
+  main { padding: 16px 28px 40px; }
+  .top { padding: 18px 28px 6px; } .foot { padding: 0 28px 40px; }
+  .card { padding: 28px; }
+  .qtext { font-size: 26px; min-height: 90px; }
+  .likert { gap: 12px; } .likert button { padding: 20px 6px 14px; } .likert .n { font-size: 24px; } .likert .l { font-size: 14px; }
+  .axes-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .compat { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .probs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  .pitem { border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin: 0; }
+  .pitem:first-child { padding-top: 14px; }
+  .rg-side { grid-template-columns: 1fr 1fr; align-items: start; }
+  .banner-fade { border-radius: 20px; }
+}
+
+/* ---- 아이패드 가로 · 큰 화면 (1000px~): 왼쪽 고정 + 오른쪽 설명 ---- */
+@media (min-width: 1000px) {
+  main.narrow { max-width: 860px; }
+  .result-grid { grid-template-columns: 360px minmax(0, 1fr); gap: 20px; align-items: start; }
+  .rg-side { grid-template-columns: minmax(0, 1fr); position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow: auto; }
+  .code { font-size: 60px; }
+  .compat { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* ---- 접히는 듀얼 스크린(예: Surface Duo 펼침): 가운데 힌지를 피해 두 칸으로 ---- */
+@media (horizontal-viewport-segments: 2) {
+  main.wide { max-width: none; padding-left: 0; padding-right: 0; }
+  .result-grid { grid-template-columns: env(viewport-segment-width 0 0) env(viewport-segment-width 1 0); column-gap: calc(env(viewport-segment-left 1 0) - env(viewport-segment-right 0 0)); }
+  .rg-side { position: static; max-height: none; overflow: visible; padding: 0 16px; }
+  .rg-main { padding: 0 16px; }
+  .axes-grid, .compat { grid-template-columns: minmax(0, 1fr); }
+  .probs { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media print {
+  .result-grid { display: block; } .rg-side { position: static; max-height: none; }
+  details.cpair:not([open]) .cp-body { display: block; }
+}
