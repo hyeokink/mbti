@@ -81,9 +81,11 @@
     const saved = load();
     const resumable = saved && saved.phase !== 'result' && saved.index > 0;
     const finished = saved && saved.phase === 'result';
-    mount(h('div', { class: 'card' },
-      h('h1', null, '내 성향을 더 정확하게, 16유형으로'),
-      h('p', { class: 'muted' }, '기존 검사처럼 "A 아니면 B"로 자르지 않고, 각 축을 연속 점수로 측정한 뒤 16유형으로 보여 드립니다. 그래서 결과가 얼마나 확실한지도 함께 알려 줍니다.'),
+    const ALT = '내 성향을 더 정확하게, 16유형으로 — 기존 검사처럼 A 아니면 B로 자르지 않고 각 축을 연속 점수로 측정한 뒤 16유형으로 보여 드립니다. 결과가 얼마나 확실한지도 함께 알려 줍니다.';
+    const banner = h('div', { class: 'banner-fade', role: 'img', 'aria-label': ALT },
+      h('img', { class: 'bf-base', src: 'assets/banner-day.jpg', alt: '', decoding: 'async' }),
+      h('img', { class: 'bf-top', src: 'assets/banner-night.jpg', alt: '', decoding: 'async' }));
+    mount(h('div', null, banner, h('div', { class: 'card' },
       h('ul', { class: 'points' },
         h('li', null, h('b', null, '연속 척도 · '), '5단계 응답으로 성향의 "정도"까지 측정'),
         h('li', null, h('b', null, '패싯 분석 · '), '축마다 4개 세부 영역으로 나눠 일관성 확인'),
@@ -96,7 +98,7 @@
         resumable ? h('button', { class: 'btn', onclick: () => { state = saved; render(); } }, '이어서 하기 (' + saved.index + '문항 진행)') : null,
         finished ? h('button', { class: 'btn', onclick: () => { state = saved; render(); } }, '지난 결과 보기') : null
       )
-    ));
+    )));
   }
 
   function renderQuestion() {
